@@ -1,0 +1,258 @@
+<Window x:Class="Scribe.App.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Title="Scribe settings"
+        Width="560" SizeToContent="Height" MaxHeight="900"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Scribe;component/Assets/scribe.ico"
+        ThemeMode="System">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24,20,24,20">
+
+        <!-- Header -->
+        <Grid Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Source="pack://application:,,,/Scribe;component/Assets/scribe.ico" Width="44" Height="44"
+                   RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Scribe" FontSize="22" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                    <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#6366F1" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusText" Margin="7,0,0,0" FontSize="12" Text="Ready"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Dictation button -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Dictation button" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}"
+                                   Text="Hold it while you talk, let go when you are done. Esc cancels." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="KeyCap" Style="{StaticResource KeyCap}">
+                            <TextBlock x:Name="TriggerText" Text="Mouse 4" FontWeight="SemiBold" FontSize="13"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Border>
+                        <Button x:Name="ChangeButton" Content="Change" Margin="8,0,0,0" MinWidth="80"
+                                Click="ChangeButton_Click" />
+                    </StackPanel>
+                </Grid>
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Delete-word button" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}"
+                                   Text="Deletes the word before the cursor (Ctrl+Backspace), to fix a word without the keyboard." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="DeleteKeyCap" Style="{StaticResource KeyCap}">
+                            <TextBlock x:Name="DeleteText" Text="Off" FontWeight="SemiBold" FontSize="13"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Border>
+                        <Button x:Name="DeleteChangeButton" Content="Change" Margin="8,0,0,0" MinWidth="80"
+                                Click="DeleteChangeButton_Click" AutomationProperties.Name="Change delete-word button" />
+                        <Button x:Name="DeleteOffButton" Content="Off" Margin="8,0,0,0" MinWidth="56"
+                                Click="DeleteOffButton_Click" AutomationProperties.Name="Turn delete-word button off" />
+                    </StackPanel>
+                </Grid>
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Send button" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}"
+                                   Text="Presses Enter once your dictation is typed, to send a chat message." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="SendKeyCap" Style="{StaticResource KeyCap}">
+                            <TextBlock x:Name="SendText" Text="Off" FontWeight="SemiBold" FontSize="13"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Border>
+                        <Button x:Name="SendChangeButton" Content="Change" Margin="8,0,0,0" MinWidth="80"
+                                Click="SendChangeButton_Click" AutomationProperties.Name="Change send button" />
+                        <Button x:Name="SendOffButton" Content="Off" Margin="8,0,0,0" MinWidth="56"
+                                Click="SendOffButton_Click" AutomationProperties.Name="Turn send button off" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock x:Name="CaptureHint" Visibility="Collapsed" Margin="0,10,0,0" FontSize="12"
+                           TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Typing while speaking -->
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Type while I speak" Style="{StaticResource CardTitle}" />
+                    <TextBlock Style="{StaticResource CardText}"
+                               Text="Each sentence appears after a short pause, while you still hold the button. Off: everything is typed when you let go." />
+                </StackPanel>
+                <CheckBox x:Name="LiveToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                          Click="LiveToggle_Click" AutomationProperties.Name="Type while I speak" />
+            </Grid>
+        </Border>
+
+        <!-- Vocabulary -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Your words" Style="{StaticResource CardTitle}" />
+                <TextBlock Style="{StaticResource CardText}"
+                           Text="Words Scribe gets wrong, one per line: what it writes = what you want. Leave the right side empty to drop a word." />
+                <TextBox x:Name="VocabularyBox" Margin="0,10,0,0" Height="96" AcceptsReturn="True"
+                         TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                         LostFocus="VocabularyBox_LostFocus" AutomationProperties.Name="Your words" />
+                <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Text="Example: open ai = OpenAI" />
+            </StackPanel>
+        </Border>
+
+        <!-- Voice commands -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Voice commands" Style="{StaticResource CardTitle}" />
+                <TextBlock Style="{StaticResource CardText}"
+                           Text="Say one on its own, with a short pause before and after:" />
+                <TextBlock Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap" LineHeight="19"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <Run FontWeight="SemiBold" Text="neue Zeile" /> / new line,
+                    <Run FontWeight="SemiBold" Text="neuer Absatz" /> / new paragraph<LineBreak />
+                    <Run FontWeight="SemiBold" Text="Komma, Punkt, Fragezeichen, Ausrufezeichen, Doppelpunkt" /><LineBreak />
+                    <Run FontWeight="SemiBold" Text="lösch das" /> / delete that: removes what Scribe typed last (say it again to go further back)
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- Rewrite with Claude (optional, needs the user's own API key) -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Rewrite with Claude" Style="{StaticResource CardTitle}" />
+                <TextBlock Style="{StaticResource CardText}"
+                           Text="Optional. Select text, hold the dictation button and say what to change, for example &quot;make it more formal and fix the typos&#x201D;. Claude Sonnet 5.5 rewrites the selection in place." />
+                <TextBlock Style="{StaticResource CardText}" Margin="0,6,0,0"
+                           Text="This sends the selected text and your instruction to Anthropic and uses your API key (console.anthropic.com). Normal dictation stays on this computer. The key is kept in Windows Credential Manager, not in Scribe's files." />
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="ClaudeKeyBox" AutomationProperties.Name="Claude API key" />
+                    <Button x:Name="ClaudeSaveButton" Grid.Column="1" Content="Save" Margin="8,0,0,0" MinWidth="64"
+                            Click="ClaudeSave_Click" />
+                    <Button x:Name="ClaudeRemoveButton" Grid.Column="2" Content="Remove" Margin="8,0,0,0" MinWidth="72"
+                            Click="ClaudeRemove_Click" />
+                </Grid>
+                <TextBlock x:Name="ClaudeKeyStatus" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Microphone -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Microphone" Style="{StaticResource CardTitle}" />
+                <ComboBox x:Name="MicrophoneBox" Margin="0,10,0,0" HorizontalAlignment="Stretch"
+                          DisplayMemberPath="Name" SelectionChanged="MicrophoneBox_SelectionChanged" />
+            </StackPanel>
+        </Border>
+
+        <!-- Toggles -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Start with Windows" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}" Text="Scribe waits in the tray after you sign in." />
+                    </StackPanel>
+                    <CheckBox x:Name="AutostartToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                              Click="AutostartToggle_Click" AutomationProperties.Name="Start with Windows" />
+                </Grid>
+                <Separator Margin="0,12" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Recording indicator" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}"
+                                   Text="A small pill near the bottom of the screen while Scribe listens and types. It previews what you are saying." />
+                    </StackPanel>
+                    <CheckBox x:Name="IndicatorToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                              Click="IndicatorToggle_Click" AutomationProperties.Name="Recording indicator" />
+                </Grid>
+                <Separator Margin="0,12" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Sounds" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}"
+                                   Text="A quiet sound when recording starts and stops." />
+                    </StackPanel>
+                    <CheckBox x:Name="SoundToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                              Click="SoundToggle_Click" AutomationProperties.Name="Sounds" />
+                </Grid>
+                <Separator Margin="0,12" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Leave out filler sounds" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}" TextWrapping="Wrap"
+                                   Text="Drops &quot;äh&quot;, &quot;ähm&quot;, &quot;uh&quot;, &quot;um&quot; and &quot;hmm&quot;. Real words such as &quot;like&quot; stay." />
+                    </StackPanel>
+                    <CheckBox x:Name="FillerToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                              Click="FillerToggle_Click" AutomationProperties.Name="Leave out filler sounds" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Footer -->
+        <Grid Margin="2,8,2,0">
+            <TextBlock FontSize="12">
+                <Hyperlink Click="OpenLog_Click">Open log</Hyperlink>
+            </TextBlock>
+            <TextBlock x:Name="VersionText" HorizontalAlignment="Right" FontSize="12"
+                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+        </Grid>
+    </StackPanel>
+    </ScrollViewer>
+</Window>

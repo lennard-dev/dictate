@@ -1,0 +1,14 @@
+# lang<TAB>sentence. de = German, en = English, mix = German with English words.
+# Read naturally, as you would dictate. Lines starting with # are ignored.
+de	Hallo zusammen, ich wollte kurz nachfragen, ob wir das Treffen am Donnerstag auf nächste Woche verschieben können.
+de	Die Unterlagen für die Förderung müssen bis Ende des Monats beim Ministerium eingereicht werden.
+de	Ich habe mir das Dokument angeschaut und finde den zweiten Abschnitt noch etwas unklar formuliert.
+de	Können wir morgen früh kurz telefonieren? Ich bin ab halb neun erreichbar.
+de	Vielen Dank für die schnelle Rückmeldung, ich melde mich dann nächste Woche noch einmal.
+en	Thanks for sending this over, I'll take a look this afternoon and get back to you by tomorrow.
+en	Could you add the budget numbers to the slide deck before the board meeting?
+en	I think we should keep the first version simple and add the settings page later.
+en	Let me know if anything is unclear, happy to jump on a quick call.
+mix	Kannst du mir bis Freitag das Deck schicken, damit ich das Review mit dem Client vorbereiten kann?
+mix	Wir müssen das Onboarding für die neuen Volunteers noch mal überarbeiten, vor allem den Teil zum Safeguarding.
+mix	Ich habe den Pull Request gemergt, aber der Build auf Main ist noch rot.

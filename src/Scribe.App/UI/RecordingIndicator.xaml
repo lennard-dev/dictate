@@ -1,0 +1,39 @@
+<Window x:Class="Scribe.App.UI.RecordingIndicator"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Title="Scribe recording"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        Focusable="False" IsHitTestVisible="False"
+        SizeToContent="WidthAndHeight">
+
+    <!-- Dark pill in both themes: it floats over arbitrary content. -->
+    <Border CornerRadius="18" Padding="14,8,16,8" Margin="12"
+            Background="#EE1C1C22" BorderBrush="#33FFFFFF" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.35" />
+        </Border.Effect>
+        <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="Dot" Width="10" Height="10" Fill="#E5484D" VerticalAlignment="Center" />
+
+            <!-- Level bars while listening; they move with the voice. -->
+            <StackPanel x:Name="Bars" Orientation="Horizontal" Margin="10,0,0,0" Height="18" VerticalAlignment="Center">
+                <Rectangle x:Name="Bar0" Width="3" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="White" Margin="0,0,3,0" VerticalAlignment="Center" />
+                <Rectangle x:Name="Bar1" Width="3" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="White" Margin="0,0,3,0" VerticalAlignment="Center" />
+                <Rectangle x:Name="Bar2" Width="3" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="White" Margin="0,0,3,0" VerticalAlignment="Center" />
+                <Rectangle x:Name="Bar3" Width="3" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="White" Margin="0,0,3,0" VerticalAlignment="Center" />
+                <Rectangle x:Name="Bar4" Width="3" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="White" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <TextBlock x:Name="Label" Text="Listening" Margin="10,0,0,0" Foreground="White" FontSize="13"
+                       FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock x:Name="Hint" Text="Esc to cancel" Margin="10,0,0,0" Foreground="#99FFFFFF" FontSize="12"
+                       VerticalAlignment="Center" />
+            <!-- What is being said right now, before the pause that types it. -->
+            <TextBlock x:Name="DraftText" Visibility="Collapsed" Margin="12,0,0,0" MaxWidth="520"
+                       Foreground="#DDFFFFFF" FontSize="13" FontStyle="Italic" VerticalAlignment="Center"
+                       TextTrimming="None" TextWrapping="NoWrap" />
+        </StackPanel>
+    </Border>
+</Window>

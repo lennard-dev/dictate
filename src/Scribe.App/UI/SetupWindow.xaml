@@ -1,0 +1,51 @@
+<Window x:Class="Scribe.App.UI.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Title="Setting up Scribe"
+        Width="500" SizeToContent="Height"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Scribe;component/Assets/scribe.ico"
+        ThemeMode="System">
+
+    <StackPanel Margin="28,24,28,24">
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Source="pack://application:,,,/Scribe;component/Assets/scribe.ico" Width="44" Height="44"
+                   RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="Heading" Text="Getting Scribe ready" FontSize="20" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock Text="One-time setup" FontSize="12" Margin="0,2,0,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                   Text="Scribe turns speech into text on this PC, without sending audio anywhere. For that it needs its speech model, which is downloaded once from GitHub. After that Scribe works offline." />
+
+        <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+            <StackPanel>
+                <Grid>
+                    <TextBlock x:Name="StageText" Text="Connecting…" Style="{StaticResource CardTitle}" />
+                    <TextBlock x:Name="AmountText" HorizontalAlignment="Right" FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </Grid>
+                <ProgressBar x:Name="Progress" Margin="0,12,0,4" Height="4" Minimum="0" Maximum="1"
+                             IsIndeterminate="True" />
+                <TextBlock x:Name="ErrorText" Visibility="Collapsed" Margin="0,8,0,0" TextWrapping="Wrap"
+                           FontSize="12" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="RetryButton" Content="Try again" MinWidth="96" Visibility="Collapsed"
+                    Style="{DynamicResource AccentButtonStyle}" Click="RetryButton_Click" />
+            <Button x:Name="QuitButton" Content="Quit Scribe" MinWidth="96" Margin="8,0,0,0" Click="QuitButton_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>
