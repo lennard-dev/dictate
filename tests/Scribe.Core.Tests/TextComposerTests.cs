@@ -288,9 +288,9 @@ public class TextComposerTests
     [Fact]
     public void Is_command_recognises_spoken_commands()
     {
-        Assert.True(TextComposer.IsCommand("Neue Zeile."));
-        Assert.True(TextComposer.IsCommand("  delete that "));
-        Assert.False(TextComposer.IsCommand("Neue Zeilen sind gut."));
+        Assert.True(SpokenCommands.IsCommand("Neue Zeile."));
+        Assert.True(SpokenCommands.IsCommand("  delete that "));
+        Assert.False(SpokenCommands.IsCommand("Neue Zeilen sind gut."));
     }
 
     private static List<TextEdit> Run(TextComposer c, long target, string piece)

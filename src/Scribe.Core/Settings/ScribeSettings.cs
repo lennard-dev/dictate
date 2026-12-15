@@ -15,8 +15,18 @@ public sealed record ScribeSettings
     /// <summary>A button that presses Enter once the dictation is typed (send a message); null = off.</summary>
     public TriggerBinding? SendButton { get; init; }
 
-    /// <summary>Type each phrase after a short pause while the button is still held, not only on release.</summary>
-    public bool TypeWhileSpeaking { get; init; } = true;
+    /// <summary>
+    /// Type each phrase after a short pause while the button is still held. Off by default: typed on
+    /// release, the model hears whole sentences and puts full stops in the right places. Without
+    /// effect while <see cref="TranscribeOnline"/> or <see cref="CleanUp"/> is on.
+    /// </summary>
+    public bool TypeWhileSpeaking { get; init; }
+
+    /// <summary>Transcribe online with Deepgram (needs a saved key); the local model is the fallback.</summary>
+    public bool TranscribeOnline { get; init; }
+
+    /// <summary>Let Claude remove repeats, fillers and self-corrections (needs a saved key).</summary>
+    public bool CleanUp { get; init; }
 
     /// <summary>WASAPI endpoint id of the microphone; null = the Windows default.</summary>
     public string? MicrophoneId { get; init; }
@@ -81,6 +91,21 @@ public static class Vocabulary
         }
         return rules;
     }
+}
+
+public static class Hints
+{
+    /// <summary>
+    /// The right-hand sides of the vocabulary rules, as words a recogniser should listen for: the ones
+    /// with the most rules (so the most often misheard) first, each once.
+    /// </summary>
+    public static List<string> From(IEnumerable<Scribe.Core.Pipeline.Replacement> rules) =>
+        rules.Select(r => r.To.Trim())
+            .Where(to => to.Count(char.IsLetter) >= 3)
+            .GroupBy(to => to, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count())
+            .Select(g => g.First())
+            .ToList();
 }
 
 public static class SettingsJson

@@ -13,6 +13,8 @@ TriggerStateMachine  --post-->   DictationController.Handle    DictationControll
                                  (WASAPI, open per recording)  ITextInjector.Insert  --Send-->  paste + restore
                                         |                            ^
                      WASAPI capture thread: 16 kHz stream -> Silero VAD -> PhraseCutter --Phrase-->
+                                        |                          (was anyone speaking?)
+                                        +--Captured--> IOnlineTranscription (optional, WebSocket)
 ```
 
 - `Scribe.Core`: platform-free logic and the interfaces (`TriggerStateMachine`, `DictationController`, `ScribeSettings`, `TriggerBinding`). Unit tested with fakes.
@@ -37,15 +39,31 @@ TriggerStateMachine  --post-->   DictationController.Handle    DictationControll
 - **Delete-word button** (optional, `ScribeSettings.DeleteWordButton`, validated like the trigger and never the same button): the hook swallows its press and release (so a browser does not also go Forward on Mouse 5) and posts `DictationController.DeleteWord` through the control thread. That queues Ctrl+Backspace on the transcriber, behind any text still being typed, and calls `TextComposer.Forget`: the text was edited by hand, so the next piece gets no joining space, "lösch das" cannot delete older pieces, and a held full stop is dropped. Mouse buttons delete once per press; a key deletes on every key-down, so auto-repeat keeps deleting. No timer-based repeat for mouse buttons: a lost release would keep deleting.
 - **Send button** (optional, `ScribeSettings.SendButton`): same path as delete-word, but presses Enter (`DictationController.PressEnter`). Queued on the transcriber, so Enter follows the text of a release just before it, also when pasting into a remote desktop takes 2 s. It also calls `TextComposer.Forget`: a new message starts without a joining space. `InputHookThread` takes the extra buttons as a list; settings drop an extra button that is invalid or already taken by the trigger or the other extra.
 
+## From audio to text
+
+By default a dictation is typed in one piece on release. Parakeet sees only what it is given: transcribed phrase by phrase, it ends every phrase with a full stop and returns nothing for many short ones (15 of 37 cuts of 0.6 s, 1 of 19 cuts of 2 s).
+
+- `DictationController.Collect` gathers the recording. Locally, parts of at least 20 s are cut at a pause and transcribed while the user still talks, so a long dictation does not make the release wait.
+- **Invented words:** Parakeet writes "Yeah.", "Okay." or "Thank you." for recordings without speech (27 of 120 clips). Each `Recording` says whether the VAD heard a voice in it (`HeardVoice`); one or two words without a voice are dropped (`Plausibility.IsInvented`). Longer text is kept, because the VAD can miss a quiet speaker. Its minimum speech length is 0.15 s: 0.25 s missed a quick "no", and noise and clicks stayed unheard at both.
+- **Empty results:** when the VAD heard a voice and the text is empty, the recording is transcribed again with 1 s of silence on both sides (rescues most of them). If it is still empty, the user gets a notification. The log line says which case it was.
+- **Online** (`IOnlineRecognizer`, `Online/DeepgramRecognizer`; off until the user saves a key): every block goes to Deepgram Nova-3 over a WebSocket to `api.eu.deepgram.com` while the user speaks; blocks queue while it connects, so nothing is lost. `language=multi`, `endpointing=false` (otherwise every pause becomes a full stop), `mip_opt_out=true`, and up to 40 key terms from the vocabulary (`Hints.From`). Text came 30-200 ms after the release in tests. Failure, more than 3 s after the release, or no text although a voice was heard: the local model transcribes the same recording. An outage is reported once, not on every press.
+- **Clean-up** (`ITextCleaner`, `Rewrite/ClaudeCleaner`; off by default, needs the Claude key): Claude Sonnet 5.5 at effort `low` removes repeats, fillers and self-corrections, 0.5-2 s. The prompt says the text is never addressed to Claude. `Plausibility.IsCleanedVersion` rejects a result that is not mostly made of the words that were said, such as an answer to a dictated question. Line breaks are kept only when a command asked for one: in a chat or terminal a line break can send the text. On an error, a rejection or after 6 s the text is typed as it was heard.
+- Short texts (under 4 words) and lone commands skip the clean-up. Commands inside a dictation are carried out by `SpokenCommands.Apply`, or by Claude when the clean-up is on.
+- Keys live in Windows Credential Manager (`Online/KeyStore`, targets `Scribe/DeepgramApiKey` and `Scribe/ClaudeApiKey`).
+
+The capture keeps a 300 ms device buffer and raises its thread's priority, because the speech model can keep every core busy: with 50 ms, some recordings on a busy PC came out shorter than the press (most likely an overflow, not proven). The log line "Recorded X s of audio in a Y s window" shows such gaps.
+
 ## Typing while speaking
 
+Optional (`ScribeSettings.TypeWhileSpeaking`, off by default) and only without online transcription and clean-up, which need the whole dictation.
+
 - The capture converts audio to 16 kHz as it arrives (WDL resampler in feed mode) and feeds Silero VAD (sherpa-onnx, `silero_vad.onnx`, 630 KB, shipped next to Scribe.exe, SHA-256 checked at load). About 7 ms of CPU per second of audio.
-- When the VAD reports the end of speech (0.5 s of silence, or 15 s of speech without a pause), `PhraseCutter` cuts the recording there plus 0.2 s and the capture raises `IAudioCapture.Phrase`. The controller queues it on the transcriber like a finished utterance; the release queues the rest. Every sample lands in exactly one piece, so nothing said is lost at a cut.
+- When the VAD reports the end of speech (0.5 s of silence, or 15 s of speech without a pause), `PhraseCutter` cuts the recording there plus 0.2 s (at once when typing while speaking, from 20 s on otherwise) and the capture raises `IAudioCapture.Phrase`. The controller queues it on the transcriber like a finished utterance; the release queues the rest. Every sample lands in exactly one piece, so nothing said is lost at a cut.
 - Once the window changes during a press, that piece and the rest of the press go to the clipboard together.
-- While the button is held, the controller transcribes the audio not yet cut into a phrase every 400 ms (`RequestDraft`, only when the transcriber is idle) and the recording pill shows it greyed out. Drafts are never typed.
+- While the button is held, the controller transcribes the last 8 s not yet cut into a phrase every 400 ms (`RequestDraft`, only when the transcriber is idle) and the recording pill shows it greyed out. Drafts are never typed.
 - Escape during a press drops the pieces not yet typed; pieces already typed stay.
 - Parakeet is an offline model: it sees one phrase at a time, so text appears per phrase (0.3-0.6 s after the pause on the test machine, a Core Ultra 5 238V), not word by word. A streaming engine would be the next step (M3).
-- Without the VAD file, or with the setting off, the whole recording is typed on release.
+- Without the VAD file the whole recording comes in one piece, and silence is not recognised.
 
 ## Composing text
 
@@ -81,7 +99,7 @@ TriggerStateMachine  --post-->   DictationController.Handle    DictationControll
 
 ## Rewrite with Claude
 
-- Optional, off until the user saves a Claude API key in Settings. The key lives in Windows Credential Manager (`Rewrite/ClaudeKeyStore`, target `Scribe/ClaudeApiKey`), never in `settings.json`, the log or the repo. Saving first checks it with `GET /v1/models/claude-sonnet-5-5` (no tokens spent); a refused key is not stored.
+- Optional, off until the user saves a Claude API key in Settings. The key lives in Windows Credential Manager (`Online/KeyStore`, target `Scribe/ClaudeApiKey`), never in `settings.json`, the log or the repo. Saving first checks it with `GET /v1/models/claude-sonnet-5-5` (no tokens spent); a refused key is not stored.
 - Same button as dictation. On press, after the microphone is open, `DictationController` asks `ISelectionReader` for the selected text, but only when a rewriter is set. `Rewrite/SelectionReader` uses UI Automation (`TextPattern.GetSelection` on the focused element, 400 ms timeout on a pool thread), never Ctrl+C: in a terminal Ctrl+C with nothing selected stops the running program. Fields that report `ValuePattern.IsReadOnly` count as no selection.
 - With a selection the take is a rewrite (`Take.Selection`): phrases are transcribed but never typed; they form the instruction. On release, `IRewriter.Rewrite(selection, instruction)` runs on the transcriber queue (so later dictations wait behind it, in order) and the result is pasted over the still-selected text, keeping the selection's leading and trailing whitespace. Window changed: result to the clipboard. Escape: nothing is pasted. Errors (bad key, no network, refusal) become a notification; the selection stays as it was. Afterwards `TextComposer.Forget()`, like an edit by hand.
 - `Rewrite/ClaudeRewriter`: official Anthropic C# SDK, beta Messages endpoint, `claude-sonnet-5-5`, effort `low` (rewording needs little reasoning; ~1-3 s), server-side refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`), 30 s timeout. The system prompt tells Claude to return only the replacement text and to treat the selection as content, not instructions. Neither text is logged; the log gets timings only.
@@ -113,6 +131,7 @@ TriggerStateMachine  --post-->   DictationController.Handle    DictationControll
 
 - **M0 Spike** (done): Parakeet v3 wins, ~0.3 s per sentence on CPU. See [benchmark.md](benchmark.md).
 - **M1 Working dictation** (done): audio capture, Parakeet engine, clipboard insertion, tray states, Escape to cancel.
-- **M2 Comfort** (done): settings window (button, microphone, autostart, indicator, typing while speaking, vocabulary), recording indicator with draft text, installer with model download on first start, phrases typed after each pause while holding, headphone leak gate, space between dictations, voice commands, sound cues.
+- **M2 Comfort** (done): settings window (button, microphone, autostart, indicator, typing while speaking, vocabulary), recording indicator with draft text, installer with model download on first start, phrases typed after each pause while holding (optional since 0.9), headphone leak gate, space between dictations, voice commands, sound cues.
 - **Rewrite with Claude** (done, optional): select text, say how to change it.
+- **Whole dictations, online transcription and clean-up** (done, 0.9): see "From audio to text".
 - **M3 Live text**: streaming engine (Nemotron 3.5 ASR) so words appear while speaking, not only per phrase.

@@ -19,6 +19,9 @@ public sealed class PhraseCutter
         _padSamples = padSamples;
     }
 
+    /// <summary>A pause cuts only once this much audio has gathered since the last cut. 0: at every pause.</summary>
+    public int MinSamples { get; set; }
+
     /// <summary>Samples appended since the start of the recording.</summary>
     public long Length => _cutAt + _buffer.Count;
 
@@ -26,13 +29,14 @@ public sealed class PhraseCutter
 
     /// <summary>
     /// The detector heard speech end at <paramref name="endSample"/>. Returns the audio from the last
-    /// cut up to that point plus padding, or null when that part was already handed out.
+    /// cut up to that point plus padding, or null when that part was already handed out
+    /// or is shorter than <see cref="MinSamples"/> (it then stays for the next cut).
     /// </summary>
     public float[]? SpeechEnded(long endSample)
     {
         long cut = Math.Min(endSample + _padSamples, Length);
         int count = (int)(cut - _cutAt);
-        if (count <= 0) return null;
+        if (count <= 0 || count < MinSamples) return null;
 
         var phrase = _buffer.GetRange(0, count).ToArray();
         _buffer.RemoveRange(0, count);

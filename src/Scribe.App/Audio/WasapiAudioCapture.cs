@@ -12,8 +12,9 @@ namespace Scribe.App.Audio;
 /// Records the chosen microphone (or the Windows default) through WASAPI (shared mode) and returns
 /// 16 kHz mono float samples. The device is opened per recording, so the microphone
 /// indicator only shows while dictating and a changed default device is picked up.
-/// With a <see cref="VoiceDetector"/>, audio is converted as it arrives and each phrase is handed
-/// out through <see cref="Phrase"/> as soon as the speaker pauses.
+/// Audio is converted as it arrives and passed on through <see cref="Captured"/>. With a
+/// <see cref="VoiceDetector"/>, each recording also says whether anyone spoke, and parts of it are
+/// handed out through <see cref="Phrase"/> when the speaker pauses.
 /// Call from one thread (the control thread). Opening the device takes tens of
 /// milliseconds, which is why this never runs on the hook thread.
 /// </summary>
@@ -26,6 +27,14 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
 
     // Kept after the detected end of speech, so the last syllable is not clipped.
     private const int PhrasePadSamples = TargetRate / 5;
+
+    // When the text is typed on release anyway, parts are only cut to get a head start on long
+    // dictations: the model does better the more of the sentence it hears.
+    private const int MinPartSamples = TargetRate * 20;
+
+    // Windows keeps this much audio while the capture thread waits for the processor. It does not
+    // delay anything: the thread is woken for every 10 ms block.
+    private const int DeviceBufferMs = 300;
 
     private readonly TimeSpan _maxDuration;
     private readonly object _gate = new();
@@ -51,10 +60,13 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
     private bool _limitHit;
     private Stopwatch? _sinceStart;
     private bool _firstDataSeen;
+    private long _lastDataTicks;
+    private long _longestGapTicks;
+    private bool _heardVoice;
     private volatile string? _deviceId;
     private volatile float _level;
     private volatile VoiceDetector? _detector;
-    private volatile bool _typeWhileSpeaking = true;
+    private volatile bool _typeWhileSpeaking;
 
     public WasapiAudioCapture(TimeSpan maxDuration)
     {
@@ -64,16 +76,18 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
     /// <summary>Raised once per recording, on the audio thread, when the maximum length is reached.</summary>
     public event Action? LimitReached;
 
-    public event Action<float[]>? Phrase;
+    public event Action<Recording>? Phrase;
 
-    /// <summary>Set once the voice detector has loaded. Until then, and without it, text comes on release only.</summary>
+    public event Action<float[]>? Captured;
+
+    /// <summary>Set once the voice detector has loaded. Until then, and without it, recordings come in one piece.</summary>
     public VoiceDetector? Detector
     {
         get => _detector;
         set => _detector = value;
     }
 
-    /// <summary>Hand out phrases while recording. Takes effect on the next recording.</summary>
+    /// <summary>Hand out a phrase at every pause, instead of only long parts. Takes effect on the next recording.</summary>
     public bool TypeWhileSpeaking
     {
         get => _typeWhileSpeaking;
@@ -158,15 +172,19 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
         if (device is null && (!enumerator.TryGetDefaultAudioEndpoint(DataFlow.Capture, Role.Console, out device) || device is null))
             throw new InvalidOperationException("No recording device found. Check Windows sound settings.");
 
-        var capture = new WasapiCapture(device, useEventSync: true, audioBufferMillisecondsLength: 50);
+        var capture = new WasapiCapture(device, useEventSync: true, audioBufferMillisecondsLength: DeviceBufferMs);
         var format = capture.WaveFormat;
-        var detector = _typeWhileSpeaking ? _detector : null;
+        var detector = _detector;
+        long preparedMs = _sinceStart.ElapsedMilliseconds;
 
         lock (_gate)
         {
             _audio.Reset();
+            _audio.MinSamples = _typeWhileSpeaking ? 0 : MinPartSamples;
             _limitHit = false;
             _firstDataSeen = false;
+            _longestGapTicks = 0;
+            _heardVoice = false;
             _format = format;
             _isFloat = Pcm.IsIeeeFloat(format);
             _resampler = new Pcm.StreamResampler(format.SampleRate, TargetRate);
@@ -202,48 +220,56 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
         _device = device;
         _capture = capture;
         _stopped = stopped;
+        long openMs = _sinceStart.ElapsedMilliseconds;
         // After the mic, so the first word is not delayed by it.
         _playback.Start();
-        Log.Info($"Mic open in {_sinceStart.ElapsedMilliseconds} ms: \"{device.FriendlyName}\", {format.SampleRate} Hz, {format.Channels} ch, {format.BitsPerSample} bit{(_isFloat ? " float" : "")}" +
-                 (detector is null ? "" : ", typing while speaking"));
+        Log.Info($"Mic open in {openMs} ms (finding it {preparedMs} ms): \"{device.FriendlyName}\", {format.SampleRate} Hz, {format.Channels} ch, {format.BitsPerSample} bit{(_isFloat ? " float" : "")}" +
+                 (detector is null ? ", no voice detector" : "") + (_typeWhileSpeaking ? ", typing while speaking" : ""));
     }
 
-    public float[] Stop()
+    public Recording Stop()
     {
         double wallSeconds = _sinceStart?.Elapsed.TotalSeconds ?? 0;
-        if (!Close()) return [];
+        if (!Close()) return new Recording([]);
 
-        float[] rest;
+        Recording rest;
+        List<float[]> kept = [];
         long total;
+        long gapMs;
         string echo;
         lock (_gate)
         {
             // Close() stopped the audio thread; decide on the last blocks with what is known now.
-            // They go into the rest, not into phrases.
-            _activeDetector = null;
-            List<float[]>? unused = null;
+            // A phrase that ends in them stays part of the rest.
+            _audio.MinSamples = int.MaxValue;
+            List<Recording>? none = null;
             while (_pending.Count > 0)
-                Admit(_pending.Dequeue(), ref unused);
+                kept.Add(Admit(_pending.Dequeue(), ref none));
 
             echo = _echoGate.MutedSamples > 0 || !_echoGate.Active
                 ? $"; muted {(double)_echoGate.MutedSamples / TargetRate:0.0} s of headphone sound, leak {_echoGate.CouplingDb:0} dB{(_echoGate.Active ? "" : ", filter off (leak too loud)")}"
                 : "";
             total = _audio.Length;
-            rest = _audio.TakeRest();
+            rest = new Recording(_audio.TakeRest(), _activeDetector is null ? null : _heardVoice);
+            gapMs = _longestGapTicks * 1000 / Stopwatch.Frequency;
             _audio.Reset();
             _activeDetector = null;
         }
 
-        // A device that wakes slowly delivers less audio than the time the button was held.
-        // A large gap here means the first word gets clipped and a pre-roll buffer is needed.
-        Log.Info($"Recorded {(double)total / TargetRate:0.00} s of audio in a {wallSeconds:0.00} s window{echo}");
+        foreach (var block in kept)
+            Captured?.Invoke(block);
+
+        // A device that wakes slowly delivers less audio than the time the button was held, and so
+        // does one whose audio was lost because this process got no processor time (a long gap).
+        Log.Info($"Recorded {(double)total / TargetRate:0.00} s of audio in a {wallSeconds:0.00} s window" +
+                 (gapMs >= 100 ? $", longest gap {gapMs} ms" : "") + echo);
 
         return rest;
     }
 
-    public float[] Peek()
+    public Recording Peek()
     {
-        lock (_gate) return _capture is null ? [] : _audio.Peek();
+        lock (_gate) return _capture is null ? new([]) : new(_audio.Peek(), _activeDetector is null ? null : _heardVoice);
     }
 
     public void Discard()
@@ -283,16 +309,25 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
     private void OnDataAvailable(object? sender, WaveInEventArgs e)
     {
         bool raiseLimit = false;
-        List<float[]>? phrases = null;
+        List<float[]>? kept = null;
+        List<Recording>? phrases = null;
         lock (_gate)
         {
             if (_format is null || _resampler is null || e.BytesRecorded == 0) return;
 
+            long now = Stopwatch.GetTimestamp();
             if (!_firstDataSeen)
             {
                 _firstDataSeen = true;
+                // The speech model can keep every core busy; audio must not wait behind it.
+                Thread.CurrentThread.Priority = ThreadPriority.Highest;
                 Log.Info($"First audio {_sinceStart?.ElapsedMilliseconds} ms after start");
             }
+            else
+            {
+                _longestGapTicks = Math.Max(_longestGapTicks, now - _lastDataTicks);
+            }
+            _lastDataTicks = now;
 
             if (_limitHit) return;
 
@@ -306,18 +341,23 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
             _level = Math.Min(1f, peak);
 
             var converted = _resampler.Process(mono);
-            long now = Stopwatch.GetTimestamp();
             if (!converted.IsEmpty)
                 _pending.Enqueue((converted.ToArray(), now));
 
             while (_pending.Count > 0 && _pending.Peek().EndTicks <= now - GateDelayTicks)
-                Admit(_pending.Dequeue(), ref phrases);
+                (kept ??= []).Add(Admit(_pending.Dequeue(), ref phrases));
 
             if (_audio.Length >= _maxSamples)
             {
                 _limitHit = true;
                 raiseLimit = true;
             }
+        }
+
+        if (kept is not null)
+        {
+            foreach (var block in kept)
+                Captured?.Invoke(block);
         }
 
         if (phrases is not null)
@@ -335,32 +375,35 @@ internal sealed class WasapiAudioCapture : IAudioCapture, IDisposable
 
     /// <summary>
     /// Mutes headphone leak in a block, then keeps it and lets the voice detector hear it.
-    /// Caller holds _gate. Phrases found are added to <paramref name="phrases"/>.
+    /// Returns the block as kept. Caller holds _gate. Phrases found are added to <paramref name="phrases"/>.
     /// </summary>
-    private void Admit((float[] Block, long EndTicks) item, ref List<float[]>? phrases)
+    private float[] Admit((float[] Block, long EndTicks) item, ref List<Recording>? phrases)
     {
         var (block, end) = item;
         long start = end - Stopwatch.Frequency * block.Length / TargetRate;
         _echoGate.Process(block, _playback.LoudestDb(start - GateLookBackTicks, end + GateDelayTicks));
         _audio.Append(block);
 
-        if (_activeDetector is not { } detector) return;
+        if (_activeDetector is not { } detector) return block;
         try
         {
             _speechEnds.Clear();
             detector.Accept(block, _speechEnds);
+            _heardVoice |= _speechEnds.Count > 0 || detector.Speaking;
             foreach (long speechEnd in _speechEnds)
             {
-                if (_audio.SpeechEnded(speechEnd) is { } phrase)
-                    (phrases ??= []).Add(phrase);
+                if (_audio.SpeechEnded(speechEnd) is not { } phrase) continue;
+                (phrases ??= []).Add(new Recording(phrase, _heardVoice));
+                _heardVoice = detector.Speaking;
             }
         }
         catch (Exception ex)
         {
-            // Keep recording; the rest is typed on release as before.
-            Log.Error("Voice detection failed; typing on release for this recording", ex);
+            // Keep recording; the rest comes in one piece on release.
+            Log.Error("Voice detection failed; going on without it for this recording", ex);
             _activeDetector = null;
         }
+        return block;
     }
 
     public void Dispose()

@@ -23,7 +23,7 @@ Takeaway: the UX we want (hold to talk, release to paste) is well established. H
 
 | Model | Size | Languages | Speed on CPU | Fit |
 |---|---|---|---|---|
-| **Parakeet TDT 0.6B v3** (NVIDIA) | ~465 MB int8 ONNX | 25 European incl. German, auto-detect | Much faster than Whisper on CPU; ~17x real time on an old i7 (self-reported, [source](https://github.com/groxaxo/parakeet-tdt-0.6b-v3-fastapi-openai)) | **Default.** Fast on CPU, no hallucinated text in silence. |
+| **Parakeet TDT 0.6B v3** (NVIDIA) | ~465 MB int8 ONNX | 25 European incl. German, auto-detect | Much faster than Whisper on CPU; ~17x real time on an old i7 (self-reported, [source](https://github.com/groxaxo/parakeet-tdt-0.6b-v3-fastapi-openai)) | **Default.** Fast on CPU. For recordings without speech it writes "Yeah.", "Okay." or similar in about one of four cases (27 of 120 clips measured), so the voice detector has to confirm short results. |
 | Whisper large-v3-turbo | ~1.6 GB | 99 | Slow on CPU, usable on Arc iGPU via whisper.cpp Vulkan (3-4x vs CPU, [source](https://news.lavx.hu/article/whisper-cpp-1-8-3-unlocks-12x-speedup-for-speech-recognition-on-integrated-amd-and-intel-gpus)) | Fallback for rare languages, accuracy comparison. |
 | Nemotron 3.5 ASR Streaming 0.6B (NVIDIA, June 2026) | ~650 MB int8 | 40 locales incl. German | Streaming, text appears while speaking | **Phase 2** for live typing. sherpa-onnx support in C# not yet confirmed. |
 | Whisper base/small via OpenVINO on NPU | small | 99 | ~50x real time for base.en on Lunar Lake NPU, 2-3 W ([self-reported](https://github.com/elizaOS/eliza/issues/7633)) | Interesting for battery, lower accuracy. |

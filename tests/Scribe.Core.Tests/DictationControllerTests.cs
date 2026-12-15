@@ -16,7 +16,10 @@ public class DictationControllerTests
     private DictationController Create(Task<ISpeechEngine>? engine = null)
     {
         var controller = new DictationController(
-            _audio, engine ?? Task.FromResult<ISpeechEngine>(_engine), _injector, _queue, selection: _selection);
+            _audio, engine ?? Task.FromResult<ISpeechEngine>(_engine), _injector, _queue, selection: _selection)
+        {
+            TypePhrases = true,
+        };
         controller.Failed += _failures.Add;
         return controller;
     }
@@ -887,22 +890,27 @@ public class DictationControllerTests
             Starts++;
         }
 
-        public float[] Stop()
+        public Recording Stop()
         {
             Stops++;
-            return Recorded;
+            return new Recording(Recorded);
         }
 
         public void Discard() => Discards++;
 
         public float[] Pending = [];
 
-        public float[] Peek() => Pending;
+        public Recording Peek() => new(Pending);
 
-        public event Action<float[]>? Phrase;
+        public event Action<Recording>? Phrase;
+
+        public event Action<float[]>? Captured;
+
+        /// <summary>Simulates audio arriving, for live transcription.</summary>
+        public void Capture(float[] block) => Captured?.Invoke(block);
 
         /// <summary>Simulates the capture reporting a finished phrase while the button is held.</summary>
-        public void Speak(float[] phrase) => Phrase?.Invoke(phrase);
+        public void Speak(float[] phrase, bool? heardVoice = null) => Phrase?.Invoke(new Recording(phrase, heardVoice));
     }
 
     private sealed class FakeEngine : ISpeechEngine

@@ -113,11 +113,48 @@
                 <StackPanel Margin="0,0,16,0">
                     <TextBlock Text="Type while I speak" Style="{StaticResource CardTitle}" />
                     <TextBlock Style="{StaticResource CardText}"
-                               Text="Each sentence appears after a short pause, while you still hold the button. Off: everything is typed when you let go." />
+                               Text="Each phrase appears after a short pause, while you still hold the button. Off (more accurate): everything is typed when you let go, so Scribe hears whole sentences." />
+                    <TextBlock x:Name="LiveHint" Style="{StaticResource CardText}" Margin="0,6,0,0"
+                               Text="Not available with online transcription or clean-up: both need the whole dictation." />
                 </StackPanel>
                 <CheckBox x:Name="LiveToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
                           Click="LiveToggle_Click" AutomationProperties.Name="Type while I speak" />
             </Grid>
+        </Border>
+
+        <!-- Online transcription (optional, needs the user's own API key) -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Transcribe online with Deepgram" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}"
+                                   Text="Optional. Often understands more than the model on this computer. Without internet, or when Deepgram is too slow, Scribe uses the model on this computer." />
+                    </StackPanel>
+                    <CheckBox x:Name="OnlineToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                              Click="OnlineToggle_Click" AutomationProperties.Name="Transcribe online with Deepgram" />
+                </Grid>
+                <TextBlock Style="{StaticResource CardText}" Margin="0,6,0,0"
+                           Text="This sends what you dictate, and the right-hand side of &quot;Your words&quot; as spelling hints, to Deepgram's EU servers and uses your API key (console.deepgram.com). Scribe asks Deepgram not to use it for training. The key is kept in Windows Credential Manager, not in Scribe's files." />
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="DeepgramKeyBox" AutomationProperties.Name="Deepgram API key" />
+                    <Button x:Name="DeepgramSaveButton" Grid.Column="1" Content="Save" Margin="8,0,0,0" MinWidth="64"
+                            Click="DeepgramSave_Click" AutomationProperties.Name="Save Deepgram API key" />
+                    <Button x:Name="DeepgramRemoveButton" Grid.Column="2" Content="Remove" Margin="8,0,0,0" MinWidth="72"
+                            Click="DeepgramRemove_Click" AutomationProperties.Name="Remove Deepgram API key" />
+                </Grid>
+                <TextBlock x:Name="DeepgramKeyStatus" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
         </Border>
 
         <!-- Vocabulary -->
@@ -151,14 +188,28 @@
             </StackPanel>
         </Border>
 
-        <!-- Rewrite with Claude (optional, needs the user's own API key) -->
+        <!-- Clean-up and rewriting with Claude (optional, needs the user's own API key) -->
         <Border Style="{StaticResource Card}">
             <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Clean up dictation with Claude" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource CardText}"
+                                   Text="Optional. Takes out repeats, filler words and corrections (&quot;on Tuesday, no, Wednesday&quot;) and fixes punctuation. Adds about a second before the text appears." />
+                    </StackPanel>
+                    <CheckBox x:Name="CleanToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                              Click="CleanToggle_Click" AutomationProperties.Name="Clean up dictation with Claude" />
+                </Grid>
+                <Separator Margin="0,12" />
                 <TextBlock Text="Rewrite with Claude" Style="{StaticResource CardTitle}" />
                 <TextBlock Style="{StaticResource CardText}"
                            Text="Optional. Select text, hold the dictation button and say what to change, for example &quot;make it more formal and fix the typos&#x201D;. Claude Sonnet 5.5 rewrites the selection in place." />
                 <TextBlock Style="{StaticResource CardText}" Margin="0,6,0,0"
-                           Text="This sends the selected text and your instruction to Anthropic and uses your API key (console.anthropic.com). Normal dictation stays on this computer. The key is kept in Windows Credential Manager, not in Scribe's files." />
+                           Text="Both use your API key (console.anthropic.com). Clean-up sends the text of every dictation to Anthropic, rewriting sends the selected text and your instruction. The key is kept in Windows Credential Manager, not in Scribe's files." />
                 <Grid Margin="0,10,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

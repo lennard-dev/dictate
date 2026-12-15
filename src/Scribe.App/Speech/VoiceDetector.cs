@@ -5,8 +5,8 @@ using SherpaOnnx;
 namespace Scribe.App.Speech;
 
 /// <summary>
-/// Silero VAD through sherpa-onnx: tells where the speaker paused, so a phrase can be typed
-/// while the button is still held. Used on the audio capture thread during a recording;
+/// Silero VAD through sherpa-onnx: tells whether anyone spoke at all (the speech model invents a
+/// "Yeah." for silence) and where the speaker paused. Used on the audio capture thread during a recording;
 /// <see cref="Reset"/> between recordings, while no audio is flowing.
 /// </summary>
 internal sealed class VoiceDetector : IDisposable
@@ -30,14 +30,14 @@ internal sealed class VoiceDetector : IDisposable
 
     /// <summary>
     /// Loads the detector shipped next to Scribe.exe (or, in development, from the models folder).
-    /// Returns null when it is missing or does not match the pinned hash: dictation then types on release only.
+    /// Returns null when it is missing or does not match the pinned hash: dictation then works without it.
     /// </summary>
     public static VoiceDetector? TryLoad()
     {
         string? path = Find();
         if (path is null)
         {
-            Log.Warn($"{FileName} not found; text is typed when the button is released");
+            Log.Warn($"{FileName} not found; silence is not recognised and text is typed when the button is released");
             return null;
         }
 
@@ -46,7 +46,7 @@ internal sealed class VoiceDetector : IDisposable
             actual = Convert.ToHexString(SHA256.HashData(stream));
         if (actual != Sha256)
         {
-            Log.Warn($"{path} does not match the expected checksum; text is typed when the button is released");
+            Log.Warn($"{path} does not match the expected checksum; silence is not recognised and text is typed when the button is released");
             return null;
         }
 
@@ -55,7 +55,8 @@ internal sealed class VoiceDetector : IDisposable
         config.SileroVad.Threshold = 0.5f;
         // A pause this long ends a phrase. Shorter cuts mid-sentence; longer feels laggy.
         config.SileroVad.MinSilenceDuration = 0.5f;
-        config.SileroVad.MinSpeechDuration = 0.25f;
+        // 0.25 misses a quick "no" or "ja" (0.15 to 0.25 s); noise and clicks stay unheard at 0.15 too.
+        config.SileroVad.MinSpeechDuration = 0.15f;
         // Someone who never pauses still gets text every 15 s.
         config.SileroVad.MaxSpeechDuration = 15f;
         config.SileroVad.WindowSize = Window;
@@ -100,6 +101,9 @@ internal sealed class VoiceDetector : IDisposable
             }
         }
     }
+
+    /// <summary>Whether someone is speaking at the end of what it heard so far.</summary>
+    public bool Speaking => _vad.IsSpeechDetected();
 
     /// <summary>Starts over for a new recording. Sample positions count from zero again (checked with sherpa-onnx 2.0.4).</summary>
     public void Reset()

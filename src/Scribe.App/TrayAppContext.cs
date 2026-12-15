@@ -4,6 +4,7 @@ using Microsoft.Win32;
 using Scribe.App.Audio;
 using Scribe.App.Diagnostics;
 using Scribe.App.Input;
+using Scribe.App.Online;
 using Scribe.App.Output;
 using Scribe.App.Rewrite;
 using Scribe.App.Speech;
@@ -54,6 +55,8 @@ internal sealed class TrayAppContext : ApplicationContext
     private readonly CuePlayer _cues = new();
     private bool _cueListening;
     private readonly Updater _updater;
+    private string? _claudeKey;
+    private DeepgramRecognizer? _deepgram;
 
     public TrayAppContext()
     {
@@ -81,13 +84,14 @@ internal sealed class TrayAppContext : ApplicationContext
         _audio = new WasapiAudioCapture(MaxRecording)
         {
             DeviceId = _settings.MicrophoneId,
-            TypeWhileSpeaking = _settings.TypeWhileSpeaking,
         };
         _control = new SerialWorker("Scribe control");
         _transcriber = new SerialWorker("Scribe transcriber");
         _controller = new DictationController(_audio, _engine.Task, _injector, _transcriber,
             selection: new SelectionReader());
-        UseClaudeKey(ClaudeKeyStore.Load());
+        UseClaudeKey(KeyStore.Claude.Load());
+        UseDeepgramKey(KeyStore.Deepgram.Load());
+        ApplyPipeline();
         _updater = new Updater(_ui,
             isIdle: () => _controller.Status == DictationStatus.Idle && _settingsWindow is null && _setupWindow is null,
             quit: Quit);
@@ -103,7 +107,7 @@ internal sealed class TrayAppContext : ApplicationContext
             Log.Warn(message);
             _ui.Post(_ => _tray.ShowBalloonTip(5000, "Scribe", message, ToolTipIcon.Warning), null);
         };
-        _controller.Replacements = Vocabulary.Parse(_settings.Vocabulary);
+        ApplyVocabulary();
         _controller.RemoveFillers = _settings.RemoveFillers;
         _controller.Draft += text => _ui.Post(_ =>
         {
@@ -117,7 +121,7 @@ internal sealed class TrayAppContext : ApplicationContext
         }, null, TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(400));
         _controller.Transcribed += u => Log.Info(
             $"Utterance: {u.AudioSeconds:0.0} s audio, transcribed in {u.TranscribeTime.TotalMilliseconds:0} ms, " +
-            $"inserted in {u.InsertTime.TotalMilliseconds:0} ms, {u.Characters} chars");
+            $"inserted in {u.InsertTime.TotalMilliseconds:0} ms, {u.Characters} chars ({u.How})");
 
         _audio.LimitReached += () => _hooks?.LimitReached();
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -141,7 +145,7 @@ internal sealed class TrayAppContext : ApplicationContext
         }
         catch (Exception e)
         {
-            Log.Error("Loading the voice detector failed; text is typed when the button is released", e);
+            Log.Error("Loading the voice detector failed; going on without it", e);
         }
     });
 
@@ -307,7 +311,7 @@ internal sealed class TrayAppContext : ApplicationContext
             return;
         }
 
-        var window = new SettingsWindow(_settings, Version, hasClaudeKey: _controller.Rewriter is not null);
+        var window = new SettingsWindow(_settings, Version, hasClaudeKey: _claudeKey is not null, hasDeepgramKey: _deepgram is not null);
         ElementHost.EnableModelessKeyboardInterop(window);
         window.Changed += ApplySettings;
         window.CaptureStarted += () =>
@@ -324,9 +328,18 @@ internal sealed class TrayAppContext : ApplicationContext
         window.ClaudeKeyEntered += key => _ = SaveClaudeKeyAsync(window, key);
         window.ClaudeKeyRemoved += () =>
         {
-            ClaudeKeyStore.Delete();
+            KeyStore.Claude.Delete();
             UseClaudeKey(null);
-            window.ShowClaudeKey(saved: false, "Key removed. Rewriting is off.");
+            ApplyPipeline();
+            window.ShowClaudeKey(saved: false, "Key removed. Rewriting and clean-up are off.");
+        };
+        window.DeepgramKeyEntered += key => _ = SaveDeepgramKeyAsync(window, key);
+        window.DeepgramKeyRemoved += () =>
+        {
+            KeyStore.Deepgram.Delete();
+            UseDeepgramKey(null);
+            ApplyPipeline();
+            window.ShowDeepgramKey(saved: false, "Key removed. Dictation is transcribed on this computer.");
         };
         window.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow = window;
@@ -350,9 +363,9 @@ internal sealed class TrayAppContext : ApplicationContext
         }
 
         _audio.DeviceId = _settings.MicrophoneId;
-        _audio.TypeWhileSpeaking = _settings.TypeWhileSpeaking;
+        ApplyPipeline();
         if (previous.Vocabulary != _settings.Vocabulary)
-            _controller.Replacements = Vocabulary.Parse(_settings.Vocabulary);
+            ApplyVocabulary();
         _controller.RemoveFillers = _settings.RemoveFillers;
         if (!_settings.ShowIndicator) _indicator?.Conceal();
         if (_settings.SoundCues && !previous.SoundCues) _cues.PlayStart(); // let the user hear it
@@ -378,11 +391,65 @@ internal sealed class TrayAppContext : ApplicationContext
         ShowStatus();
     }
 
-    // ----- Rewrite with Claude -----
+    // ----- Online services (each needs the user's own key) -----
+
+    /// <summary>Switches the parts of the pipeline on that are both wanted and possible. Used from the next press on.</summary>
+    private void ApplyPipeline()
+    {
+        bool online = _settings.TranscribeOnline && _deepgram is not null;
+        bool clean = _settings.CleanUp && _claudeKey is not null;
+        bool typePhrases = _settings.TypeWhileSpeaking && !online && !clean;
+
+        if (online != _controller.Online is not null) Log.Info($"Online transcription {(online ? "on" : "off")}");
+        if (clean != _controller.Cleaner is not null) Log.Info($"Clean-up with Claude {(clean ? "on" : "off")}");
+
+        _controller.Online = online ? _deepgram : null;
+        _controller.Cleaner = clean ? new ClaudeCleaner(_claudeKey!) : null;
+        _controller.TypePhrases = typePhrases;
+        _audio.TypeWhileSpeaking = typePhrases;
+    }
+
+    private void ApplyVocabulary()
+    {
+        var rules = Vocabulary.Parse(_settings.Vocabulary);
+        _controller.Replacements = rules;
+        if (_deepgram is not null) _deepgram.Keyterms = Hints.From(rules);
+    }
+
+    private void UseDeepgramKey(string? key)
+    {
+        _deepgram = key is null ? null : new DeepgramRecognizer(key) { Keyterms = Hints.From(Vocabulary.Parse(_settings.Vocabulary)) };
+    }
+
+    /// <summary>Checks the key with Deepgram (half a second of silence), then stores it and switches online transcription on.</summary>
+    private async Task SaveDeepgramKeyAsync(SettingsWindow window, string key)
+    {
+        key = key.Trim();
+        window.ShowDeepgramKey(saved: _deepgram is not null, "Checking the key…", busy: true);
+        string? problem;
+        try
+        {
+            (bool refused, problem) = await new DeepgramRecognizer(key).VerifyAsync();
+            if (refused) throw new InvalidOperationException(problem);
+            KeyStore.Deepgram.Save(key);
+        }
+        catch (Exception e)
+        {
+            Log.Warn($"Deepgram key not saved: {e.Message}");
+            window.ShowDeepgramKey(saved: _deepgram is not null, $"Not saved: {e.Message}");
+            return;
+        }
+        UseDeepgramKey(key);
+        window.ShowDeepgramKey(saved: true, problem is null
+            ? "Key saved. Online transcription is on."
+            : $"Key saved, but checking it failed: {problem}");
+        window.TurnOnOnline(); // applies the settings, and with them the pipeline
+    }
 
     private void UseClaudeKey(string? key)
     {
         bool wasOn = _controller.Rewriter is not null;
+        _claudeKey = key;
         _controller.Rewriter = key is null ? null : new ClaudeRewriter(key);
         if (key is not null) SelectionReader.WarmUp();
         if (wasOn != (key is not null)) Log.Info(key is null ? "Rewrite with Claude off" : "Rewrite with Claude on");
@@ -402,7 +469,7 @@ internal sealed class TrayAppContext : ApplicationContext
         }
         try
         {
-            ClaudeKeyStore.Save(key);
+            KeyStore.Claude.Save(key);
         }
         catch (Exception e)
         {
@@ -410,6 +477,7 @@ internal sealed class TrayAppContext : ApplicationContext
             return;
         }
         UseClaudeKey(key);
+        ApplyPipeline();
         window.ShowClaudeKey(saved: true, problem is null
             ? "Key saved. Select text, hold the dictation button and say what to change."
             : $"Key saved, but checking it failed: {problem}");

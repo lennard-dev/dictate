@@ -25,23 +25,6 @@ public sealed class TextComposer
     private static readonly TimeSpan JoinWindow = TimeSpan.FromSeconds(60);
     private const int UndoDepth = 20;
 
-    private static readonly Dictionary<string, string> Inserts = new()
-    {
-        ["neue zeile"] = "\n", ["nächste zeile"] = "\n", ["new line"] = "\n", ["next line"] = "\n",
-        ["neuer absatz"] = "\n\n", ["neuer paragraph"] = "\n\n", ["new paragraph"] = "\n\n",
-    };
-
-    private static readonly Dictionary<string, string> Marks = new()
-    {
-        ["punkt"] = ".", ["period"] = ".", ["full stop"] = ".",
-        ["komma"] = ",", ["comma"] = ",", ["coma"] = ",", ["commer"] = ",",
-        ["fragezeichen"] = "?", ["question mark"] = "?",
-        ["ausrufezeichen"] = "!", ["exclamation mark"] = "!",
-        ["doppelpunkt"] = ":", ["colon"] = ":",
-    };
-
-    // Words that start a sentence with a capital only because the model thought a sentence starts:
-    // after a spoken comma they continue in lower case. Nouns and names are never on this list.
     private static readonly HashSet<string> SmallWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "und", "oder", "aber", "denn", "dass", "weil", "wenn", "als", "ob", "damit", "sondern", "also", "dann",
@@ -49,9 +32,6 @@ public sealed class TextComposer
         "and", "or", "but", "so", "because", "if", "when", "that", "which", "who", "the", "a", "an", "it",
         "we", "you", "he", "she", "they", "then", "as", "while",
     };
-
-    private static readonly HashSet<string> Deletes =
-        ["lösch das", "lösche das", "das löschen", "delete that", "scratch that"];
 
     private readonly Func<long> _nowMs;
     // Typed pieces, newest last: their length and the character before them, for "lösch das".
@@ -121,16 +101,17 @@ public sealed class TextComposer
     }
 
     /// <summary>A newly transcribed piece. <paramref name="last"/>: the button was released, nothing follows.</summary>
-    public IReadOnlyList<TextEdit> Piece(string text, bool last)
+    /// <param name="vocabularyApplied">The text went through <see cref="ApplyVocabulary"/> already.</param>
+    public IReadOnlyList<TextEdit> Piece(string text, bool last, bool vocabularyApplied = false)
     {
         text = text.Trim();
-        string command = Normalize(text);
+        string command = SpokenCommands.Normalize(text);
 
-        if (Deletes.Contains(command))
+        if (SpokenCommands.Deletes.Contains(command))
             return DeleteLast();
 
         var edits = new List<TextEdit>();
-        if (Marks.TryGetValue(command, out string? mark))
+        if (SpokenCommands.Marks.TryGetValue(command, out string? mark))
         {
             // Replaces a held full stop; belongs to the piece before.
             _heldPeriod = false;
@@ -139,7 +120,7 @@ public sealed class TextComposer
             return edits;
         }
 
-        if (Inserts.TryGetValue(command, out string? breakText))
+        if (SpokenCommands.Breaks.TryGetValue(command, out string? breakText))
         {
             FlushHeldPeriod(edits);
             Type(edits, breakText, newPiece: true);
@@ -150,7 +131,7 @@ public sealed class TextComposer
             return Finish(edits, last);
 
         FlushHeldPeriod(edits);
-        string piece = Replace(text);
+        string piece = vocabularyApplied ? text : Replace(text);
         if (_lastChar is ',' or ';' or ':') piece = LowerSmallFirstWord(piece);
         bool space = _lastChar != '\0' && !char.IsWhiteSpace(_lastChar) && !StartsWithPunctuation(piece);
         TypeHoldingPeriod(edits, (space ? " " : "") + piece, last);
@@ -168,13 +149,6 @@ public sealed class TextComposer
         HeldText = null;
         TypeHoldingPeriod(edits, Replace(remainder.TrimEnd()), last);
         return edits;
-    }
-
-    /// <summary>True when the piece is a spoken command, which must not be merged with the text before it.</summary>
-    public static bool IsCommand(string text)
-    {
-        string command = Normalize(text);
-        return Deletes.Contains(command) || Marks.ContainsKey(command) || Inserts.ContainsKey(command);
     }
 
     private IReadOnlyList<TextEdit> Finish(List<TextEdit> edits, bool last)
@@ -261,26 +235,6 @@ public sealed class TextComposer
 
     private static bool StartsWithPunctuation(string text) =>
         text.Length > 0 && ",.;:!?)]}".Contains(text[0]);
-
-    private static string Normalize(string text)
-    {
-        var sb = new StringBuilder(text.Length);
-        bool space = false;
-        foreach (char ch in text.ToLowerInvariant())
-        {
-            if (char.IsLetterOrDigit(ch))
-            {
-                if (space && sb.Length > 0) sb.Append(' ');
-                sb.Append(ch);
-                space = false;
-            }
-            else if (char.IsWhiteSpace(ch))
-            {
-                space = true;
-            }
-        }
-        return sb.ToString();
-    }
 }
 
 /// <summary>Finds what a merged transcription adds after words that were already typed.</summary>

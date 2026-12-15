@@ -1,6 +1,6 @@
 # Scribe
 
-Windows tray app for local push-to-talk dictation. C# / .NET 10. Tray in WinForms, windows in WPF (Fluent theme) on the same UI thread.
+Windows tray app for push-to-talk dictation: local by default, optionally online (Deepgram) and cleaned up by Claude with the user's own keys. C# / .NET 10. Tray in WinForms, windows in WPF (Fluent theme) on the same UI thread.
 
 ## Commands
 
@@ -24,6 +24,7 @@ Windows tray app for local push-to-talk dictation. C# / .NET 10. Tray in WinForm
 - Low-level hook callbacks must return immediately. Windows removes slow hooks silently. No I/O, clipboard, model calls or locks inside them; hand off to a worker.
 - The hooks live on their own "Scribe hooks" thread (`InputHookThread`). Never run other work on it. Clipboard calls belong on the UI thread (see docs/architecture.md, Threads).
 - Never log or persist dictated text. The log holds timings and errors only.
+- Every online step is off by default, needs the user's own key, and falls back to the local result. An outage never loses a dictation.
 - The speech model loads once at startup and stays warm. Never load per utterance.
 - Recording starts on the button press. Push-to-talk only: the release always stops it.
 - Restore the user's clipboard after pasting, and only after the target has read the dictation (delayed rendering, see docs/architecture.md, Inserting text).

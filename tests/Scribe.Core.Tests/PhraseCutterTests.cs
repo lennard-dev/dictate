@@ -86,4 +86,16 @@ public class PhraseCutterTests
         Assert.Equal(Samples(10, start: 500), cutter.SpeechEnded(10));
         Assert.Equal(20, cutter.Length);
     }
+
+    [Fact]
+    public void Pauses_before_the_minimum_length_do_not_cut()
+    {
+        var cutter = new PhraseCutter(padSamples: 0) { MinSamples = 100 };
+        cutter.Append(new float[60]);
+        Assert.Null(cutter.SpeechEnded(50));
+
+        cutter.Append(new float[60]);
+        Assert.Equal(110, cutter.SpeechEnded(110)!.Length);
+        Assert.Equal(10, cutter.TakeRest().Length);
+    }
 }

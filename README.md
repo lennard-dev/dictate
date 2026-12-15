@@ -1,8 +1,8 @@
 # Scribe
 
-Local push-to-talk dictation for Windows. Click into any text field, hold your dictation button, speak, let go: the text appears as if you typed it. Runs fully offline.
+Local push-to-talk dictation for Windows. Click into any text field, hold your dictation button, speak, let go: the text appears as if you typed it. Works fully offline.
 
-Windows 10/11, x64. German, English and 23 more European languages. No account, no cloud: the speech model runs on your CPU. Optionally, with your own Claude API key, select text and say how to change it.
+Windows 10/11, x64. German, English and 23 more European languages. No account, no cloud: the speech model runs on your CPU. Optionally, with your own API keys, Deepgram transcribes online and Claude cleans up what you said or rewrites selected text.
 
 ## Install
 
@@ -17,21 +17,27 @@ To build the installer yourself (needs the .NET 10 SDK): `./scripts/build-instal
 
 ## Use
 
-- **Hold** the dictation button while you speak. Each sentence is typed after a short pause (about half a second), while you still hold it; the rest follows when you let go.
+- **Hold** the dictation button while you speak and let go when you are done. The text is typed in one piece, because the speech model puts full stops in the right places only when it hears whole sentences. (Settings > "Type while I speak" types each phrase after a short pause instead.)
 - **Escape**: cancels a recording, or text that is still being transcribed.
-- While you hold the button, the pill at the bottom of the screen shows what Scribe has heard so far (grey). It is typed after your pause.
-- **Voice commands** (say them on their own, with a short pause before and after): "neue Zeile" / "new line", "neuer Absatz" / "new paragraph", "Punkt", "Komma", "Fragezeichen", "Ausrufezeichen", "Doppelpunkt" (or the English names), and "lösch das" / "delete that" to remove the last piece typed.
+- While you hold the button, the pill at the bottom of the screen shows what Scribe has heard so far (grey).
+- **Voice commands** (say them as their own sentence, with a short pause before and after): "neue Zeile" / "new line", "neuer Absatz" / "new paragraph", "Punkt", "Komma", "Fragezeichen", "Ausrufezeichen", "Doppelpunkt" (or the English names), and "lösch das" / "delete that" to remove the sentence before it or, on its own, the last text typed.
 - A dictation right after another one in the same window starts with a space.
 - **Delete-word button** (optional, set it in Settings, for example Mouse 5): each press deletes the word before the cursor, like Ctrl+Backspace, in any app. Holding a key repeats it. After that, the next dictation starts without a joining space and "lösch das" can no longer reach older text.
 - **Send button** (optional, set it in Settings): presses Enter, but only after the text still being typed is in, so a chat message is never sent without its last sentence. With dictation, delete-word and send on three mouse buttons, you can chat with the mouse alone.
 - Speech engine: NVIDIA Parakeet TDT 0.6B v3 via [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), on CPU. 25 European languages including German and English, detected automatically, with punctuation and capitals.
 
-**Rewrite with Claude** (optional): select text, hold the dictation button and say what to change, for example "make it more formal and fix the typos" or "translate to English". Let go, and Claude Sonnet 5.5 rewrites the selection in place (about 1-3 s; the pill turns violet and says "Rewriting with Claude"). With nothing selected, the button dictates as usual. It needs your own API key from [console.anthropic.com](https://console.anthropic.com), entered in Settings. Only for this feature, the selected text and your spoken instruction go to Anthropic; normal dictation never leaves your computer. The key is kept in Windows Credential Manager, not in Scribe's files. Scribe finds the selection through Windows UI Automation, which most apps support (Word, Outlook, browsers, Notepad); in apps that don't report it, the button just dictates. If the selected text can't be edited, the result stays on the clipboard.
+**Transcribe online** (optional): with your own API key from [console.deepgram.com](https://console.deepgram.com), Scribe sends what you say to Deepgram Nova-3 (EU servers) while you speak, with the right-hand sides of "Your words" as spelling hints. The text is usually there a fraction of a second after you let go. If Deepgram cannot be reached, is too slow or understands nothing, the model on your computer transcribes the same recording, so nothing you said is lost. Scribe asks Deepgram not to use the audio for training.
+
+**Clean up dictation with Claude** (optional, off by default): takes out repeats, filler words and corrections ("on Tuesday, no, Wednesday" becomes "on Wednesday") and fixes punctuation, without changing what you said. It sends the text of each dictation to Anthropic and adds about a second. If it fails, the text is typed as it was heard.
+
+**Rewrite with Claude** (optional): select text, hold the dictation button and say what to change, for example "make it more formal and fix the typos" or "translate to English". Let go, and Claude Sonnet 5.5 rewrites the selection in place (about 1-3 s; the pill turns violet and says "Rewriting with Claude"). With nothing selected, the button dictates as usual. It needs your own API key from [console.anthropic.com](https://console.anthropic.com), entered in Settings. The selected text and your spoken instruction go to Anthropic. Without online transcription and clean-up, normal dictation never leaves your computer. The keys are kept in Windows Credential Manager, not in Scribe's files. Scribe finds the selection through Windows UI Automation, which most apps support (Word, Outlook, browsers, Notepad); in apps that don't report it, the button just dictates. If the selected text can't be edited, the result stays on the clipboard.
 
 Click the tray icon for **Settings**:
 - **Dictation button:** Mouse 4 by default. Click "Change", then press the button you want: a mouse side button, the middle button, or a key you don't type with (F13, Right Ctrl, Caps Lock...).
 - **Delete-word button** and **Send button:** off by default. "Change" picks one the same way; "Off" turns it off. Each button does one thing: picking a button for one job takes it away from the other. A mouse button the gaming-mouse software sets to a media or browser key (Browser Stop, for example) works too.
-- **Type while I speak:** on by default. Off: everything is typed when you let go, as one piece.
+- **Type while I speak:** off by default. On: each phrase is typed after a pause of about half a second, while you still hold the button. Not available with online transcription or clean-up.
+- **Transcribe online with Deepgram:** paste your API key and press Save (Scribe checks it with half a second of silence). The switch turns it on and off; Remove deletes the key.
+- **Clean up dictation with Claude:** needs the Claude API key below it.
 - **Microphone:** the Windows default or a specific one.
 - **Rewrite with Claude:** paste your API key and press Save (Scribe checks it with Anthropic first, without cost). Remove turns the feature off and deletes the key.
 - **Leave out filler sounds** (on by default): drops "äh", "ähm", "uh", "um", "hmm" and the commas around them. "um" only counts before a comma or at the end of a sentence, because it is also a German word ("um 10 Uhr"). Real words such as "like" or "also" stay; if you want one gone anyway, add a vocabulary rule with nothing after the `=` (`like =`).
@@ -47,6 +53,7 @@ Text is pasted through the clipboard, which is put back afterwards. Dictations s
 Known limits:
 - Windows running as administrator do not accept input from Scribe.
 - Typing while speaking works per phrase, not word by word.
+- When you switch languages from one sentence to the next without a pause, a sentence can get lost, locally and online.
 - Recordings stop after 5 minutes.
 
 Log (timings and errors, never the dictated text): `%LOCALAPPDATA%\Scribe\scribe.log`, or "Open log" in the tray menu or Settings.

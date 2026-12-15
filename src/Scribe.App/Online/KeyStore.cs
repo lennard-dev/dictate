@@ -1,22 +1,33 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Scribe.App.Rewrite;
+namespace Scribe.App.Online;
 
 /// <summary>
-/// The user's Claude API key, kept in Windows Credential Manager (per user, encrypted by Windows),
-/// never in settings.json, the log or the repo. Visible under Control Panel > Credential Manager >
-/// Windows Credentials as "Scribe/ClaudeApiKey".
+/// The user's API key for one online service, kept in Windows Credential Manager (per user,
+/// encrypted by Windows), never in settings.json, the log or the repo. Visible under Control Panel >
+/// Credential Manager > Windows Credentials under its target name.
 /// </summary>
-internal static class ClaudeKeyStore
+internal sealed class KeyStore
 {
-    private const string Target = "Scribe/ClaudeApiKey";
+    public static readonly KeyStore Claude = new("Scribe/ClaudeApiKey", "Claude API key for Scribe");
+    public static readonly KeyStore Deepgram = new("Scribe/DeepgramApiKey", "Deepgram API key for Scribe");
+
     private const int CRED_TYPE_GENERIC = 1;
     private const int CRED_PERSIST_LOCAL_MACHINE = 2;
 
-    public static string? Load()
+    private readonly string _target;
+    private readonly string _comment;
+
+    private KeyStore(string target, string comment)
     {
-        if (!CredRead(Target, CRED_TYPE_GENERIC, 0, out IntPtr pointer)) return null;
+        _target = target;
+        _comment = comment;
+    }
+
+    public string? Load()
+    {
+        if (!CredRead(_target, CRED_TYPE_GENERIC, 0, out IntPtr pointer)) return null;
         try
         {
             var credential = Marshal.PtrToStructure<Credential>(pointer);
@@ -32,7 +43,7 @@ internal static class ClaudeKeyStore
         }
     }
 
-    public static void Save(string key)
+    public void Save(string key)
     {
         byte[] bytes = Encoding.Unicode.GetBytes(key);
         IntPtr blob = Marshal.AllocHGlobal(bytes.Length);
@@ -42,8 +53,8 @@ internal static class ClaudeKeyStore
             var credential = new Credential
             {
                 Type = CRED_TYPE_GENERIC,
-                TargetName = Target,
-                Comment = "Claude API key for Scribe's rewrite feature",
+                TargetName = _target,
+                Comment = _comment,
                 CredentialBlobSize = bytes.Length,
                 CredentialBlob = blob,
                 Persist = CRED_PERSIST_LOCAL_MACHINE,
@@ -59,7 +70,7 @@ internal static class ClaudeKeyStore
         }
     }
 
-    public static void Delete() => CredDelete(Target, CRED_TYPE_GENERIC, 0);
+    public void Delete() => CredDelete(_target, CRED_TYPE_GENERIC, 0);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct Credential

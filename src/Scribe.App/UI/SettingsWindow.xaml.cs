@@ -9,8 +9,8 @@ using Brushes = System.Windows.Media.Brushes;
 namespace Scribe.App.UI;
 
 /// <summary>
-/// Settings: dictation, delete-word and send buttons, typing while speaking, vocabulary, microphone, autostart,
-/// indicator. Every change
+/// Settings: dictation, delete-word and send buttons, typing while speaking, online transcription,
+/// clean-up and rewriting with Claude, vocabulary, microphone, autostart, indicator. Every change
 /// applies at once (no Save button) through <see cref="Changed"/>.
 /// To pick a new button, <see cref="CaptureStarted"/> asks the global hooks to catch the next
 /// mouse button or key pressed anywhere (the old trigger is off meanwhile); the result comes
@@ -24,8 +24,10 @@ internal partial class SettingsWindow : Window
     private bool _loading = true;
     private bool _capturing;
     private Slot _captureSlot;
+    private bool _hasClaudeKey;
+    private bool _hasDeepgramKey;
 
-    public SettingsWindow(ScribeSettings settings, string version, bool hasClaudeKey)
+    public SettingsWindow(ScribeSettings settings, string version, bool hasClaudeKey, bool hasDeepgramKey)
     {
         _settings = settings;
         InitializeComponent();
@@ -33,9 +35,12 @@ internal partial class SettingsWindow : Window
         VersionText.Text = $"Version {version}";
         ShowButtons();
         LiveToggle.IsChecked = settings.TypeWhileSpeaking;
+        OnlineToggle.IsChecked = settings.TranscribeOnline;
+        CleanToggle.IsChecked = settings.CleanUp;
         AutostartToggle.IsChecked = Autostart.IsEnabled;
         IndicatorToggle.IsChecked = settings.ShowIndicator;
-        ShowClaudeKey(hasClaudeKey, hasClaudeKey ? "A key is saved. Rewriting is on." : "No key. Rewriting is off.");
+        ShowClaudeKey(hasClaudeKey, hasClaudeKey ? "A key is saved. Rewriting is on." : "No key. Rewriting and clean-up are off.");
+        ShowDeepgramKey(hasDeepgramKey, hasDeepgramKey ? "A key is saved." : "No key. Dictation is transcribed on this computer.");
         SoundToggle.IsChecked = settings.SoundCues;
         FillerToggle.IsChecked = settings.RemoveFillers;
         VocabularyBox.Text = settings.Vocabulary.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
@@ -55,6 +60,63 @@ internal partial class SettingsWindow : Window
     public event Action? OpenLogRequested;
     public event Action<string>? ClaudeKeyEntered;
     public event Action? ClaudeKeyRemoved;
+    public event Action<string>? DeepgramKeyEntered;
+    public event Action? DeepgramKeyRemoved;
+
+    /// <summary>Shows whether a Deepgram key is saved, with a status line. Busy disables the buttons.</summary>
+    public void ShowDeepgramKey(bool saved, string status, bool busy = false)
+    {
+        DeepgramKeyStatus.Text = status;
+        DeepgramSaveButton.IsEnabled = !busy;
+        DeepgramRemoveButton.IsEnabled = saved && !busy;
+        DeepgramKeyBox.IsEnabled = !busy;
+        _hasDeepgramKey = saved;
+        if (!busy) DeepgramKeyBox.Clear();
+        ShowDependencies();
+    }
+
+    /// <summary>Switches online transcription on, as the toggle would.</summary>
+    public void TurnOnOnline()
+    {
+        OnlineToggle.IsChecked = true;
+        Apply(_settings with { TranscribeOnline = true });
+        ShowDependencies();
+    }
+
+    /// <summary>The online toggles need a key; typing while speaking needs both of them off.</summary>
+    private void ShowDependencies()
+    {
+        OnlineToggle.IsEnabled = _hasDeepgramKey;
+        CleanToggle.IsEnabled = _hasClaudeKey;
+        bool whole = (_hasDeepgramKey && _settings.TranscribeOnline) || (_hasClaudeKey && _settings.CleanUp);
+        LiveToggle.IsEnabled = !whole;
+        LiveHint.Visibility = whole ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void DeepgramSave_Click(object sender, RoutedEventArgs e)
+    {
+        string key = DeepgramKeyBox.Password.Trim();
+        if (key.Length == 0)
+        {
+            DeepgramKeyStatus.Text = "Paste your API key into the box first.";
+            return;
+        }
+        DeepgramKeyEntered?.Invoke(key);
+    }
+
+    private void DeepgramRemove_Click(object sender, RoutedEventArgs e) => DeepgramKeyRemoved?.Invoke();
+
+    private void OnlineToggle_Click(object sender, RoutedEventArgs e)
+    {
+        Apply(_settings with { TranscribeOnline = OnlineToggle.IsChecked == true });
+        ShowDependencies();
+    }
+
+    private void CleanToggle_Click(object sender, RoutedEventArgs e)
+    {
+        Apply(_settings with { CleanUp = CleanToggle.IsChecked == true });
+        ShowDependencies();
+    }
 
     /// <summary>Shows whether a Claude key is saved, with a status line. Busy disables the buttons.</summary>
     public void ShowClaudeKey(bool saved, string status, bool busy = false)
@@ -63,7 +125,9 @@ internal partial class SettingsWindow : Window
         ClaudeSaveButton.IsEnabled = !busy;
         ClaudeRemoveButton.IsEnabled = saved && !busy;
         ClaudeKeyBox.IsEnabled = !busy;
+        _hasClaudeKey = saved;
         if (!busy) ClaudeKeyBox.Clear();
+        ShowDependencies();
     }
 
     private void ClaudeSave_Click(object sender, RoutedEventArgs e)

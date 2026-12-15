@@ -6,12 +6,14 @@ namespace Scribe.Core.Tests;
 public class SettingsTests
 {
     [Fact]
-    public void Defaults_are_mouse_4_and_typing_while_speaking()
+    public void Defaults_are_mouse_4_and_everything_on_this_computer()
     {
         var s = new ScribeSettings();
 
         Assert.Equal(TriggerBinding.Mouse4, s.Trigger);
-        Assert.True(s.TypeWhileSpeaking);
+        Assert.False(s.TypeWhileSpeaking);
+        Assert.False(s.TranscribeOnline);
+        Assert.False(s.CleanUp);
         Assert.Null(s.MicrophoneId);
         Assert.True(s.ShowIndicator);
         Assert.True(s.SoundCues);
@@ -34,7 +36,9 @@ public class SettingsTests
         var s = new ScribeSettings
         {
             Trigger = TriggerBinding.Key(0x7C), // F13
-            TypeWhileSpeaking = false,
+            TypeWhileSpeaking = true,
+            TranscribeOnline = true,
+            CleanUp = true,
             MicrophoneId = "{0.0.1.00000000}.{abc}",
             ShowIndicator = false,
             SoundCues = false,
@@ -50,7 +54,7 @@ public class SettingsTests
         var s = SettingsJson.Parse("""{ "showIndicator": false }""");
 
         Assert.False(s.ShowIndicator);
-        Assert.True(s.TypeWhileSpeaking);
+        Assert.False(s.TypeWhileSpeaking);
         Assert.True(s.SoundCues);
         Assert.True(s.RemoveFillers);
         Assert.Equal(TriggerBinding.Mouse4, s.Trigger);
@@ -242,5 +246,13 @@ public class VocabularyTests
         var s = new ScribeSettings { Vocabulary = "open ai = OpenAI" };
 
         Assert.Equal(s, SettingsJson.Parse(SettingsJson.Serialize(s)));
+    }
+
+    [Fact]
+    public void Hints_are_the_corrected_words_most_corrected_first()
+    {
+        var rules = Vocabulary.Parse("para = Paréa\nopen ai = OpenAI\nopen a i = OpenAI\nlike =\nc s = CS");
+
+        Assert.Equal(["OpenAI", "Paréa"], Hints.From(rules));
     }
 }

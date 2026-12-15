@@ -21,7 +21,7 @@
 
     <AssemblyName>Scribe</AssemblyName>
     <RootNamespace>Scribe.App</RootNamespace>
-    <Version>0.8.2</Version>
+    <Version>0.9.0</Version>
     <Product>Scribe</Product>
     <Description>Local push-to-talk dictation</Description>
     <ApplicationIcon>..\..\assets\scribe.ico</ApplicationIcon>
@@ -36,7 +36,7 @@
     <Resource Include="..\..\assets\scribe.ico" Link="Assets\scribe.ico" />
   </ItemGroup>
 
-  <!-- Voice detector for typing while speaking (630 KB), shipped next to Scribe.exe.
+  <!-- Voice detector: was anyone speaking, and where did they pause (630 KB), shipped next to Scribe.exe.
        scripts/download-models.ps1 fetches it; the app checks its SHA-256 before loading. -->
   <ItemGroup Condition="Exists('..\..\models\silero_vad.onnx')">
     <None Include="..\..\models\silero_vad.onnx" Link="silero_vad.onnx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
