@@ -14,7 +14,7 @@ namespace Scribe.App.Updates;
 /// </summary>
 internal sealed class Updater : IDisposable
 {
-    private const string RepoUrl = "https://github.com/lennard-dev/scribe";
+    private const string RepoUrl = "https://github.com/lennard-dev/dictate";
     private static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(6);
     private static readonly TimeSpan QuietFor = TimeSpan.FromMinutes(10);

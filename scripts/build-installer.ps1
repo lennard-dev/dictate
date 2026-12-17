@@ -11,7 +11,7 @@
   The small voice detector (models\silero_vad.onnx, from download-models.ps1) is bundled.
 
   To release a new version, raise <Version> in src/Scribe.App/Scribe.App.csproj and run this
-  with -Publish: it uploads the release to GitHub (https://github.com/lennard-dev/scribe/releases),
+  with -Publish: it uploads the release to GitHub (https://github.com/lennard-dev/dictate/releases),
   and installed copies update themselves from there. -Publish uses the token of the GitHub CLI
   (gh auth login). Without -Publish, run the new Setup.exe to update by hand.
 
@@ -19,7 +19,7 @@
 #>
 param([switch]$Publish)
 $ErrorActionPreference = 'Stop'
-$repoUrl = 'https://github.com/lennard-dev/scribe'
+$repoUrl = 'https://github.com/lennard-dev/dictate'
 
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..')
 $project = Join-Path $repo 'src\Scribe.App\Scribe.App.csproj'

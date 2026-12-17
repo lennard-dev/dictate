@@ -6,7 +6,7 @@ Windows 10/11, x64. German, English and 23 more European languages. No account, 
 
 ## Install
 
-Download `Scribe-win-Setup.exe` from the [latest release](https://github.com/lennard-dev/scribe/releases/latest) and run it. It installs Scribe for your user without admin rights, adds it to the Start menu and to Settings > Apps, and starts it. The installer is not code-signed, so Windows SmartScreen may ask you to confirm ("More info" > "Run anyway").
+Download `Scribe-win-Setup.exe` from the [latest release](https://github.com/lennard-dev/dictate/releases/latest) and run it. It installs Scribe for your user without admin rights, adds it to the Start menu and to Settings > Apps, and starts it. The installer is not code-signed, so Windows SmartScreen may ask you to confirm ("More info" > "Run anyway").
 
 On first start Scribe downloads its speech model (~460 MB, once) from GitHub and checks it. After that dictation works offline.
 
