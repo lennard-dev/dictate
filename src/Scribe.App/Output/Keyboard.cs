@@ -98,7 +98,7 @@ internal static class Keyboard
         uint sent = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
         if (sent != inputs.Length)
             throw new Win32Exception(Marshal.GetLastWin32Error(),
-                "Windows blocked the input. Scribe cannot type into windows that run as administrator.");
+                "Windows blocked the input. Dictate cannot type into windows that run as administrator.");
     }
 
     [StructLayout(LayoutKind.Sequential)]

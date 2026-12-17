@@ -75,7 +75,7 @@ internal sealed class TrayAppContext : ApplicationContext
         menu.Items.Add(settingsItem);
         menu.Items.Add("Open log", null, (_, _) => OpenLog());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Quit Scribe", null, (_, _) => Quit());
+        menu.Items.Add("Quit Dictate", null, (_, _) => Quit());
 
         _tray = new NotifyIcon { ContextMenuStrip = menu, Visible = true, Icon = _icons[DictationStatus.Loading] };
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowSettings(); };
@@ -105,7 +105,7 @@ internal sealed class TrayAppContext : ApplicationContext
         _controller.Failed += message =>
         {
             Log.Warn(message);
-            _ui.Post(_ => _tray.ShowBalloonTip(5000, "Scribe", message, ToolTipIcon.Warning), null);
+            _ui.Post(_ => _tray.ShowBalloonTip(5000, "Dictate", message, ToolTipIcon.Warning), null);
         };
         ApplyVocabulary();
         _controller.RemoveFillers = _settings.RemoveFillers;
@@ -241,7 +241,7 @@ internal sealed class TrayAppContext : ApplicationContext
         {
             SettingsStore.Save(AppPaths.Settings, _settings);
             ShowSettings();
-            _tray.ShowBalloonTip(5000, "Scribe is ready",
+            _tray.ShowBalloonTip(5000, "Dictate is ready",
                 $"Click into a text field, hold {TriggerNames.Describe(_settings.Trigger)} and speak.", ToolTipIcon.Info);
         }
     }
@@ -262,7 +262,7 @@ internal sealed class TrayAppContext : ApplicationContext
         {
             _hooks = null;
             Log.Error("Installing the input hooks failed", e);
-            _tray.ShowBalloonTip(5000, "Scribe", "Could not watch the dictation button. Dictation is off.", ToolTipIcon.Error);
+            _tray.ShowBalloonTip(5000, "Dictate", "Could not watch the dictation button. Dictation is off.", ToolTipIcon.Error);
         }
     }
 
@@ -318,7 +318,7 @@ internal sealed class TrayAppContext : ApplicationContext
         {
             if (_hooks is null)
             {
-                window.OnCaptureUnavailable("Scribe cannot watch buttons right now (see log), so it cannot pick a new one.");
+                window.OnCaptureUnavailable("Dictate cannot watch buttons right now (see log), so it cannot pick a new one.");
                 return;
             }
             _hooks.BeginCapture(binding => _ui.Post(_ => _settingsWindow?.OnCaptured(binding), null));
@@ -518,7 +518,7 @@ internal sealed class TrayAppContext : ApplicationContext
             _ => "The speech model could not be loaded (see log)",
         };
         _tray.Icon = _icons[status];
-        _tray.Text = Truncate($"Scribe: {text}", 127);
+        _tray.Text = Truncate($"Dictate: {text}", 127);
         _statusItem.Text = text;
 
         _settingsWindow?.ShowStatus(text, status switch

@@ -29,7 +29,7 @@ $releases = Join-Path $repo 'releases'
 [xml]$csproj = Get-Content $project
 $version = ($csproj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
 if (-not $version) { throw 'No <Version> in Scribe.App.csproj' }
-Write-Host "Scribe $version"
+Write-Host "Dictate $version"
 
 # Without it the app still works, but only types on release. Refuse to ship that by accident.
 if (-not (Test-Path (Join-Path $repo 'models\silero_vad.onnx'))) {
@@ -57,7 +57,7 @@ try {
         --packId Scribe `
         --packVersion $version `
         --runtime win-x64 `
-        --packTitle Scribe `
+        --packTitle Dictate `
         --packAuthors 'lennard-dev' `
         --packDir $publishDir `
         --mainExe Scribe.exe `
@@ -68,7 +68,7 @@ try {
 
     if ($Publish) {
         dotnet vpk upload github --repoUrl $repoUrl --outputDir $releases --token $token `
-            --publish --releaseName "Scribe $version" --tag "v$version"
+            --publish --releaseName "Dictate $version" --tag "v$version"
         if ($LASTEXITCODE -ne 0) { throw "vpk upload failed (exit code $LASTEXITCODE)" }
         Write-Host "Published: $repoUrl/releases/tag/v$version"
     }

@@ -109,53 +109,6 @@
       "scribe.core": {
         "type": "Project"
       }
-    },
-    "net10.0-windows7.0/win-x64": {
-      "org.k2fsa.sherpa.onnx.runtime.android-arm64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "81vy4s8DFIofiynAGj6DBN1b6ZxOWsCwicHjVmulPArMiFpw4o//mtgske/JsUzYs3ZtDJEQ/7eSxWv6gEdJ/w=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.android-x64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "2TKWl8YgRojMu91JtYy0mwYQ6/U/Rol/JXGOKr4Twjf1Vzq3TAuL7MlvtDMjFe23RxbaYbu/FZpZrViSKReYKw=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.linux-arm64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "E/fZRzd1V6Y0tPmHexJkgXpUVmfbRr8rI1AvfyAZOoOOe+0ivGseslgQbOn2nJoUCzF9PTo895OIY8gOAx7k/g=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.linux-x64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "F+1zUKkR5JKE0ed/cng+lN3crQ+tkLDRIImCkLWmWQThVe0mEuXU4sNVdirimh2f8RBxhyhX+jEXwbx/wqsU9w=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.osx-arm64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "NYrGgwYdpFaX1iqExDHM9IY8KVDSmbirnu0e2Oih13InGFtNq/jtIUFr0e4CAWZkvi3RXMhuGRDB1HCzCl9mOw=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.osx-x64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "qu6mTptmCT5uwtpAqXCE6yjAfUNa2rXVhsT5y+xhYNCdq7tLqC3D24CWWDDzqyTMGiOzaSbKAcz9f5wR3tkK4A=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.win-arm64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "ZVqTnyUqEcM7FJgac1lWf1vwYsjdYD6fEVZucSbUOL2d0IQuV/ixTLsXXLlTrfZAYM0VE0zl9wbtexul0QiHww=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.win-x64": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "9QKazotTPz5XeuuYV+fz8w7bNyGFZYc5rHjIL/g6/6f5aBwnw9fK45vy8u5YS/0vH0TBW21TevpKn6/ztPpS0w=="
-      },
-      "org.k2fsa.sherpa.onnx.runtime.win-x86": {
-        "type": "Transitive",
-        "resolved": "2.0.4",
-        "contentHash": "SB0RbHixoblMbEAz8nMv5iHo+zAfVHQDt9upAdvav2nRa6+ygilTNQdAvSZahcAAqhOyV7Mehat1gdGq8/me/Q=="
-      }
     }
   }
 }

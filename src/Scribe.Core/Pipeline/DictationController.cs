@@ -531,7 +531,7 @@ public sealed class DictationController
                 Collect(recording, id, take, last);
 
             if (last && take is { HeardVoice: true, GotText: false } && !IsCancelled(id, take))
-                Failed?.Invoke("Scribe heard you but could not make out any words. Please say it again.");
+                Failed?.Invoke("Dictate heard you but could not make out any words. Please say it again.");
         }
         catch (Exception e)
         {
@@ -613,7 +613,7 @@ public sealed class DictationController
             {
                 how.Append($"online failed ({e.GetType().Name}), ");
                 if (!_onlineDown)
-                    Failed?.Invoke($"Online transcription is not working, so Scribe uses the model on this computer: {e.Message}");
+                    Failed?.Invoke($"Online transcription is not working, so Dictate uses the model on this computer: {e.Message}");
                 _onlineDown = true;
             }
         }
@@ -664,7 +664,7 @@ public sealed class DictationController
         {
             how.Append($", cleaning failed after {clock.ElapsedMilliseconds} ms ({(e.InnerException ?? e).GetType().Name})");
             if (!_cleanerDown)
-                Failed?.Invoke($"Cleaning up with Claude is not working, so Scribe types what it heard: {e.Message}");
+                Failed?.Invoke($"Cleaning up with Claude is not working, so Dictate types what it heard: {e.Message}");
             _cleanerDown = true;
         }
         return SpokenCommands.Apply(text);
@@ -774,7 +774,7 @@ public sealed class DictationController
         _injector.CopyToClipboard(take.Diverted.ToString().TrimStart(' ', '.', ','));
 
         if (firstDiverted)
-            Failed?.Invoke("The window changed while you were dictating, so Scribe stopped typing. " +
+            Failed?.Invoke("The window changed while you were dictating, so Dictate stopped typing. " +
                            "The rest is on the clipboard: press Ctrl+V to paste it.");
     }
 

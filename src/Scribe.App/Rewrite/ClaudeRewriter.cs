@@ -90,7 +90,7 @@ internal sealed class ClaudeRewriter(string apiKey) : IRewriter
     /// <summary>A message for the user; never contains the text or the key.</summary>
     internal static string? Explain(Exception e) => e switch
     {
-        AnthropicUnauthorizedException => "the Claude API key was refused. Check it in Scribe's settings.",
+        AnthropicUnauthorizedException => "the Claude API key was refused. Check it in Dictate's settings.",
         AnthropicForbiddenException => "this API key may not use Claude Sonnet 5.5.",
         AnthropicRateLimitException => "Claude's rate limit or the account's spending limit is reached. Try again in a moment.",
         AnthropicNotFoundException => "this API key has no access to Claude Sonnet 5.5.",

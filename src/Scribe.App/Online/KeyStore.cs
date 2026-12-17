@@ -10,8 +10,8 @@ namespace Scribe.App.Online;
 /// </summary>
 internal sealed class KeyStore
 {
-    public static readonly KeyStore Claude = new("Scribe/ClaudeApiKey", "Claude API key for Scribe");
-    public static readonly KeyStore Deepgram = new("Scribe/DeepgramApiKey", "Deepgram API key for Scribe");
+    public static readonly KeyStore Claude = new("Scribe/ClaudeApiKey", "Claude API key for Dictate");
+    public static readonly KeyStore Deepgram = new("Scribe/DeepgramApiKey", "Deepgram API key for Dictate");
 
     private const int CRED_TYPE_GENERIC = 1;
     private const int CRED_PERSIST_LOCAL_MACHINE = 2;
